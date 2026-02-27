@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Трекер дисциплины</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #fff0f5;
+    margin: 0;
+    padding: 20px;
+}
+
+h1 {
+    text-align: center;
+    color: #d63384;
+}
+
+.controls {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+select, button {
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid #d63384;
+    margin: 5px;
+}
+
+button {
+    background: #ffb6c1;
+    cursor: pointer;
+}
+
+.calendar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    max-width: 900px;
+    margin: auto;
+}
+
+.day {
+    background: white;
+    min-height: 100px;
+    border-radius: 10px;
+    padding: 5px;
+    font-size: 14px;
+    box-shadow: 0 0 4px rgba(0,0,0,0.1);
+    position: relative;
+}
+
+.day-number {
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.activity {
+    font-size: 12px;
+    background: #ffe4ec;
+    padding: 3px;
+    border-radius: 4px;
+    margin-bottom: 2px;
+}
+</style>
+</head>
+<body>
+
+<h1>💗 Трекер дисциплины</h1>
+
+<div class="controls">
+<select id="monthSelect"></select>
+
+<select id="activitySelect">
+    <option value="booty">Тренировка на попу</option>
+    <option value="charge">Зарядка</option>
+    <option value="meditation">Медитация</option>
+    <option value="walk">Прогулка 15 минут</option>
+</select>
+
+<button onclick="downloadExcel()">Скачать в Excel</button>
+</div>
+
+<div class="calendar" id="calendar"></div>
+
+<script>
+const months = [
+"Январь","Февраль","Март","Апрель","Май","Июнь",
+"Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"
+];
+
+const activityNames = {
+    booty: "Тренировка на попу",
+    charge: "Зарядка",
+    meditation: "Медитация",
+    walk: "Прогулка 15 минут"
+};
+
+const monthSelect = document.getElementById("monthSelect");
+const calendar = document.getElementById("calendar");
+const activitySelect = document.getElementById("activitySelect");
+
+months.forEach((month, index) => {
+    const option = document.createElement("option");
+    option.value = index;
+    option.textContent = month;
+    monthSelect.appendChild(option);
+});
+
+monthSelect.value = new Date().getMonth();
+
+function getDaysInMonth(month, year) {
+    return new Date(year, month + 1, 0).getDate();
+}
+
+/* --- МИГРАЦИЯ ДАННЫХ --- */
+function migrateData(data) {
+    for (let month in data) {
+        for (let day in data[month]) {
+            if (!Array.isArray(data[month][day])) {
+                data[month][day] = [data[month][day]];
+            }
+        }
+    }
+    localStorage.setItem("trainingData", JSON.stringify(data));
+}
+
+function loadData() {
+    const raw = localStorage.getItem("trainingData");
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    migrateData(parsed);
+    return parsed;
+}
+
+function saveData(data) {
+    localStorage.setItem("trainingData", JSON.stringify(data));
+}
+
+function renderCalendar() {
+    calendar.innerHTML = "";
+    const year = new Date().getFullYear();
+    const month = parseInt(monthSelect.value);
+    const days = getDaysInMonth(month, year);
+    const data = loadData();
+    const monthKey = year + "-" + month;
+
+    for (let day = 1; day <= days; day++) {
+        const dayDiv = document.createElement("div");
+        dayDiv.className = "day";
+
+        const number = document.createElement("div");
+        number.className = "day-number";
+        number.textContent = day;
+        dayDiv.appendChild(number);
+
+        // Отображение активностей
+        if (data[monthKey] && data[monthKey][day]) {
+            data[monthKey][day].forEach(act => {
+                const actDiv = document.createElement("div");
+                actDiv.className = "activity";
+                actDiv.textContent = activityNames[act];
+                dayDiv.appendChild(actDiv);
+            });
+        }
+
+        // Toggle логика
+        dayDiv.addEventListener("click", function() {
+            const selectedActivity = activitySelect.value;
+
+            if (!data[monthKey]) data[monthKey] = {};
+            if (!data[monthKey][day]) data[monthKey][day] = [];
+
+            const index = data[monthKey][day].indexOf(selectedActivity);
+
+            if (index !== -1) {
+                data[monthKey][day].splice(index, 1);
+                if (data[monthKey][day].length === 0) {
+                    delete data[monthKey][day];
+                }
+            } else {
+                data[monthKey][day].push(selectedActivity);
+            }
+
+            saveData(data);
+            renderCalendar();
+        });
+
+        calendar.appendChild(dayDiv);
+    }
+}
+
+function downloadExcel() {
+    const data = loadData();
+    let csv = "Месяц,День,Активности\n";
+
+    for (let month in data) {
+        for (let day in data[month]) {
+            csv += month + "," + day + "," + data[month][day].map(a => activityNames[a]).join(" | ") + "\n";
+        }
+    }
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "training_tracker.csv";
+    link.click();
+}
+
+monthSelect.addEventListener("change", renderCalendar);
+
+renderCalendar();
+</script>
+
+</body>
+</html>
