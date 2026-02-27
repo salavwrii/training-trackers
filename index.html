@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Спортивный трекер</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(to bottom, #ffe6f2, #fff5fa);
+    text-align: center;
+}
+
+h1 {
+    color: #d63384;
+    margin-top: 20px;
+}
+
+.controls {
+    margin: 15px;
+}
+
+select, button {
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid #ffb3d9;
+    margin: 5px;
+    cursor: pointer;
+}
+
+button {
+    background: #ff99cc;
+    color: white;
+    border: none;
+}
+
+button:hover {
+    background: #ff66b2;
+}
+
+.calendar {
+    max-width: 420px;
+    margin: 20px auto;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+}
+
+.day-name {
+    font-weight: bold;
+    color: #b30059;
+}
+
+.day {
+    height: 70px;
+    border-radius: 12px;
+    background: #fff;
+    position: relative;
+    cursor: pointer;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.day-number {
+    font-weight: bold;
+}
+
+.empty {
+    background: transparent;
+    cursor: default;
+}
+
+.dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+/* Цвета активностей */
+.booty { background: #ff3385; }
+.morning { background: #ff80bf; }
+.meditation { background: #ff66b2; }
+.walk { background: #ff99cc; }
+
+.stats {
+    margin-top: 20px;
+    font-weight: bold;
+    color: #99004d;
+}
+
+.images {
+    margin-top: 25px;
+}
+
+.images img {
+    width: 60px;
+    margin: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Мой спортивный календарь 💗</h1>
+
+<div class="controls">
+<select id="monthSelect"></select>
+
+<select id="typeSelect">
+<option value="booty">Тренировка на попу</option>
+<option value="morning">Зарядка</option>
+<option value="meditation">Медитации</option>
+<option value="walk">Прогулка 15 минут</option>
+</select>
+
+<button onclick="exportCSV()">Скачать в Excel</button>
+</div>
+
+<div class="calendar" id="calendar"></div>
+
+<div class="stats" id="stats"></div>
+
+<div class="images">
+<img src="https://cdn-icons-png.flaticon.com/512/2936/2936886.png">
+<img src="https://cdn-icons-png.flaticon.com/512/3774/3774299.png">
+<img src="https://cdn-icons-png.flaticon.com/512/3062/3062634.png">
+<img src="https://cdn-icons-png.flaticon.com/512/869/869869.png">
+</div>
+
+<script>
+const calendar = document.getElementById("calendar");
+const monthSelect = document.getElementById("monthSelect");
+const typeSelect = document.getElementById("typeSelect");
+const stats = document.getElementById("stats");
+
+const year = new Date().getFullYear();
+
+const months = [
+"Январь","Февраль","Март","Апрель","Май","Июнь",
+"Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"
+];
+
+const dayNames = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+
+months.forEach((month, index) => {
+    const option = document.createElement("option");
+    option.value = index;
+    option.textContent = month;
+    monthSelect.appendChild(option);
+});
+
+monthSelect.value = new Date().getMonth();
+monthSelect.addEventListener("change", renderCalendar);
+
+function getSafeActivities(value) {
+    if (!value) return [];
+    if (Array.isArray(value)) return value;
+    // если старый формат (строка) — превращаем в массив
+    return [value];
+}
+
+function renderCalendar() {
+    calendar.innerHTML = "";
+
+    const month = parseInt(monthSelect.value);
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+
+    let startDay = firstDay.getDay();
+    if (startDay === 0) startDay = 7;
+    startDay -= 1;
+
+    const savedData = JSON.parse(localStorage.getItem("trainingData")) || {};
+    const monthKey = `${year}-${month}`;
+
+    let counters = { booty:0, morning:0, meditation:0, walk:0 };
+
+    // Дни недели
+    dayNames.forEach(name => {
+        const div = document.createElement("div");
+        div.className = "day-name";
+        div.textContent = name;
+        calendar.appendChild(div);
+    });
+
+    // Пустые ячейки
+    for (let i = 0; i < startDay; i++) {
+        const empty = document.createElement("div");
+        empty.className = "day empty";
+        calendar.appendChild(empty);
+    }
+
+    // Дни месяца
+    for (let day = 1; day <= lastDay.getDate(); day++) {
+        const div = document.createElement("div");
+        div.className = "day";
+
+        const number = document.createElement("div");
+        number.className = "day-number";
+        number.textContent = day;
+
+        const dotsContainer = document.createElement("div");
+        dotsContainer.className = "dots";
+
+        const rawActivities = savedData[monthKey]?.[day];
+        const activities = getSafeActivities(rawActivities);
+
+        activities.forEach(type => {
+            const dot = document.createElement("div");
+            dot.className = `dot ${type}`;
+            dotsContainer.appendChild(dot);
+            if (counters[type] !== undefined) counters[type]++;
+        });
+
+        div.appendChild(number);
+        div.appendChild(dotsContainer);
+
+        div.addEventListener("click", () => toggleDay(monthKey, day));
+        calendar.appendChild(div);
+    }
+
+    stats.innerHTML = `
+    Попа: ${counters.booty} |
+    Зарядка: ${counters.morning} |
+    Медитации: ${counters.meditation} |
+    Прогулки: ${counters.walk}
+    `;
+}
+
+function toggleDay(monthKey, day) {
+    let savedData = JSON.parse(localStorage.getItem("trainingData")) || {};
+    if (!savedData[monthKey]) savedData[monthKey] = {};
+
+    let activities = getSafeActivities(savedData[monthKey][day]);
+
+    const selectedType = typeSelect.value;
+
+    if (activities.includes(selectedType)) {
+        activities = activities.filter(a => a !== selectedType);
+    } else {
+        activities.push(selectedType);
+    }
+
+    if (activities.length === 0) {
+        delete savedData[monthKey][day];
+    } else {
+        savedData[monthKey][day] = activities;
+    }
+
+    localStorage.setItem("trainingData", JSON.stringify(savedData));
+    renderCalendar();
+}
+
+function exportCSV() {
+    const savedData = JSON.parse(localStorage.getItem("trainingData")) || {};
+    let rows = [["Дата", "Активности"]];
+
+    for (const monthKey in savedData) {
+        for (const day in savedData[monthKey]) {
+            const activities = getSafeActivities(savedData[monthKey][day]).join(", ");
+            rows.push([`${monthKey}-${day}`, activities]);
+        }
+    }
+
+    let csvContent = rows.map(e => e.join(";")).join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "training-data.csv";
+    link.click();
+}
+
+renderCalendar();
+</script>
+
+
+</body>
+</html>
